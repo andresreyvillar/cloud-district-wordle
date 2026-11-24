@@ -41,6 +41,12 @@ consulta el directorio del workspace y tiene los dos a mano.
 
 ## Comportamiento observable
 
+
+### una-jornada-anulada-cuenta-igual-para-todos
+**WHEN** se ingiere un resultado de una jornada anulada (`JORNADAS_ANULADAS`: hoy, la 1783)
+**THEN** se guarda con los intentos fijados para esa jornada (3) y sin cuadrícula, sea cual sea el resultado real —
+porque la ingesta sobrescribe y un arreglo a mano en la tabla no duraría; la 1783 se anuló porque su palabra se
+publicó por error por la mañana
 ### resultado-guarda-el-identificador
 **WHEN** se procesa un mensaje de resultado
 **THEN** la fila guarda el identificador de Slack de quien lo publicó como identidad, no su nombre.

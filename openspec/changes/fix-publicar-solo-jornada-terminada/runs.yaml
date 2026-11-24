@@ -1,0 +1,23 @@
+# Run records del cambio (§11).
+
+- run: '2026-11-24T10:00:00Z'
+  fase: implement
+  actor: fabrica
+  modelo: claude-opus-5-5
+  gates:
+    validate: pass
+    coverage: pass
+    gates-mecanicos: pass
+    tests: pass
+    mutacion: pass
+  rondas_correccion: 0
+  notas: >-
+    Incidente del 24 de noviembre de 2026: GitHub disparó las tres ventanas de publicación de la noche del 23 con
+    ocho horas de retraso (6:43, 7:10 y 7:32 de Madrid). La de las 6:43 publicó la jornada 1782 (bien, tarde); la de
+    las 7:10 la vio publicada; la de las 7:32 ingirió el primer resultado de la jornada 1783, que se estaba jugando, y
+    la publicó con su palabra, porque la jornada se elegía como la última de la tabla, sin mirar el reloj. Se borró el
+    mensaje (al bot hubo que darle chat:write; solo tenía files:write). Arreglo: la jornada publicable la decide la
+    hora de Madrid (desde las 20:00 la de hoy; de 0:00 a 2:00 la de ayer si nadie ha compartido la nueva; si no,
+    nada). El dueño anula además la jornada 1783: 3 intentos para los 36
+    jugadores de la temporada y sin cuadrícula. Regla en la ingesta (JORNADAS_ANULADAS), porque el upsert
+    sobrescribe; quien no compartió resultado se añade por SQL.

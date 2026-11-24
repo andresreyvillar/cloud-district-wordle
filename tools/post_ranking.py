@@ -7,12 +7,14 @@ la imagen y a dónde lleva el enlace).
 """
 
 import asyncio
+import datetime as dt
 import json
 import os
 import urllib.request
 import re
 import sys
 from dataclasses import dataclass
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 from slack_sdk import WebClient
@@ -714,8 +716,44 @@ async def publicar_la_victoria(filas, jornada, temporada, capturar, subir, leer_
     return 0 if publicado else 1
 
 
+#: La hora del grupo. Las ventanas de publicación se piensan en Madrid, no en UTC.
+MADRID = ZoneInfo("Europe/Madrid")
+
+#: **Solo se publica una jornada terminada.** El 24 de noviembre de 2026 GitHub disparó las tres ventanas de la
+#: noche anterior con ocho horas de retraso; la de las 7:32 encontró en la tabla un resultado de la jornada de ese
+#: día —que se estaba jugando— y la publicó con su palabra. La jornada se elegía por los datos (la última de la
+#: tabla) y no por el reloj. Ahora: desde las 20:00 se publica la de hoy; entre las 0:00 y las 2:00, la de ayer,
+#: y solo si nadie ha compartido aún la nueva (la captura de la web la enseñaría); a cualquier otra hora, nada.
+HORA_DE_PUBLICAR = 20
+HORA_LIMITE_TARDIA = 2
+
+
+def jornada_a_publicar(filas: list[dict], ahora: dt.datetime) -> tuple[int | None, str | None]:
+    """La jornada que se puede publicar a esta hora de Madrid, o `None` y por qué no.
+
+    **Función pura**: el reloj entra por parámetro (§10), así se prueba la madrugada sin esperarla.
+    """
+    if not filas:
+        return None, "no hay resultados"
+    ahora = ahora.astimezone(MADRID)
+    hoy = ahora.date()
+    if ahora.hour >= HORA_DE_PUBLICAR:
+        dia = hoy
+    elif ahora.hour < HORA_LIMITE_TARDIA:
+        dia = hoy - dt.timedelta(days=1)
+    else:
+        return None, f"fuera de la ventana de publicación ({ahora:%H:%M} en Madrid)"
+    del_dia = [fila["wordle_id"] for fila in filas if str(fila["date"])[:10] == dia.isoformat()]
+    if not del_dia:
+        return None, f"no hay resultados de la jornada del {dia.isoformat()}"
+    jornada = max(del_dia)
+    if max(fila["wordle_id"] for fila in filas) > jornada:
+        return None, f"ya hay resultados de una jornada posterior a la {jornada}: se está jugando"
+    return jornada, None
+
+
 async def publicar(
-    capturar=capture_ranking, subir=upload_to_slack, resultados=None, leer_mensajes=mensajes_recientes
+    capturar=capture_ranking, subir=upload_to_slack, resultados=None, leer_mensajes=mensajes_recientes, ahora=None
 ) -> int:
     """El flujo de publicación, con la captura y la subida por parámetro para poder doblarlas.
 
@@ -724,6 +762,12 @@ async def publicar(
     """
     objetivo = objetivo_de_captura()
     filas = leer_resultados() if resultados is None else resultados
+    # Con el reloj (lo pasa `main`), solo una jornada terminada; sin reloj (los tests de siempre), la última.
+    if ahora is not None:
+        permitida, motivo = jornada_a_publicar(filas, ahora)
+        if permitida is None:
+            print(f"No se publica: {motivo}.")
+            return 0
     jornada = max(fila["wordle_id"] for fila in filas) if filas else None
 
     # **El último día laborable del mes sale la victoria, no el resumen.** Con el resumen apagado, el
@@ -791,7 +835,7 @@ async def main() -> int:
     if not SLACK_TOKEN or not CHANNEL_ID:
         print("Error: Faltan credenciales en el .env", file=sys.stderr)
         return 1
-    return await publicar()
+    return await publicar(ahora=dt.datetime.now(MADRID))
 
 
 if __name__ == "__main__":

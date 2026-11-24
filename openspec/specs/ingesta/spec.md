@@ -387,3 +387,23 @@ El extractor completa el directorio de `users.list` con los autores de la ventan
 
 verified-by:
   - tests/slices/ingesta-por-id-de-slack/test_ingesta_por_id.py
+
+## Requirement: Una jornada anulada cuenta lo mismo para todos
+
+<!-- origen: fix-publicar-solo-jornada-terminada (added) -->
+
+`tools/add_results.py` declara las jornadas anuladas (`JORNADAS_ANULADAS`, jornada → intentos): todo resultado de una
+de ellas se guarda con esos intentos y sin cuadrícula, sea cual sea el real. La regla vive en la ingesta porque el
+`upsert` sobrescribe, y un cambio a mano en la tabla duraría hasta la siguiente sincronización. Quien no compartió
+resultado esa jornada se añade aparte, por SQL, con la misma puntuación: la ingesta solo ve lo que llega al canal.
+La 1783 (24 de noviembre de 2026) se anuló con 3 intentos para todos los jugadores de la temporada: un disparo tardío
+de la publicación destapó su palabra por la mañana.
+
+#### Scenario: un resultado de la jornada anulada cuenta 3
+- **GIVEN** la jornada 1783 anulada con 3 intentos
+- **WHEN** se ingiere un «1/6» o un «X/6» de esa jornada
+- **THEN** se guarda con 3 intentos y sin cuadrícula; los de otras jornadas, como siempre
+
+verified-by:
+  - tests/slices/ingesta-por-id-de-slack/test_jornada_anulada.py
+

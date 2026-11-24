@@ -1403,3 +1403,28 @@ verified-by:
 verified-by:
   - tests/slices/podio-de-cierre-de-mes/test_podio.py
   - tests/slices/podio-de-cierre-de-mes/test_victoria.py
+
+## Requirement: Solo se publica una jornada terminada
+
+<!-- origen: fix-publicar-solo-jornada-terminada (added) -->
+
+La jornada que se publica la decide **el reloj de Madrid**, no solo los datos. `main()` le pasa la hora a
+`publicar`, y `jornada_a_publicar(filas, ahora)` —función pura— elige: desde las 20:00, la jornada cuya fecha es hoy;
+entre las 0:00 y las 2:00, la de ayer, y solo si en la tabla no hay aún resultados de una jornada posterior (la
+captura de la web los enseñaría); a cualquier otra hora, ninguna. Si no hay jornada publicable, no se saca la captura,
+se dice por qué y la ejecución termina bien. Existe porque GitHub puede disparar las ventanas de la noche con horas de
+retraso: el 24 de noviembre de 2026 una de ellas, a las 7:32, encontró un resultado de la jornada del día y la publicó
+con su palabra.
+
+#### Scenario: un disparo tardío por la mañana no publica nada
+- **GIVEN** resultados de ayer y uno de la jornada de hoy, que se está jugando
+- **WHEN** la publicación se dispara a las 7:32 de Madrid
+- **THEN** no se publica nada ni se saca la captura
+
+#### Scenario: pasada la medianoche se publica la de ayer si nadie ha compartido la nueva
+- **WHEN** la publicación se dispara a las 0:40 sin resultados de la jornada nueva
+- **THEN** se publica la de ayer; con uno solo de la nueva, ya no
+
+verified-by:
+  - tests/slices/captura-apunta-a-la-v2/test_ventana.py
+

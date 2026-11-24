@@ -33,6 +33,12 @@ ANCHOR_DATE = datetime(2026, 1, 30).date()
 #: ventana de 50 mensajes cada hora actualice en lugar de duplicar.
 CLAVE_DE_CONFLICTO = ("slack_user_id", "wordle_id")
 
+#: **Jornadas anuladas**: jornada → los intentos que cuentan para todos, y sin cuadrícula. La 1783 (24 de noviembre
+#: de 2026) se anuló porque un disparo tardío de la publicación destapó su palabra por la mañana; para ser justos,
+#: todos cuentan 3 (decisión del dueño). Vive aquí, en la ingesta, porque el `upsert` sobrescribe: un cambio a mano
+#: en la tabla duraría hasta la siguiente sincronización.
+JORNADAS_ANULADAS = {1783: 3}
+
 #: Etiquetas acordadas para quien muestra un handle en Slack, no un nombre.
 #:
 #: Son **tres a propósito**. Medido contra la tabla, para 18 de los 21 jugadores el nombre de Slack ya es
@@ -83,10 +89,10 @@ def filas_a_escribir(lineas: list[str]) -> tuple[list[dict], list[str]]:
                 "slack_user_id": bloque.usuario,
                 "player_name": nombre_para(bloque.usuario, bloque.nombre),
                 "wordle_id": bloque.numero,
-                "score": bloque.score,
+                "score": JORNADAS_ANULADAS.get(bloque.numero, bloque.score),
                 "date": fecha_de_puzzle(bloque.numero),
                 "raw_text": bloque.texto_resultado[:200],
-                "pattern": bloque.patron,
+                "pattern": None if bloque.numero in JORNADAS_ANULADAS else bloque.patron,
             }
         )
     return filas, descartadas
