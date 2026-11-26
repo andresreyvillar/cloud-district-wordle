@@ -127,7 +127,7 @@ def publicador(monkeypatch):
     import post_ranking
 
     monkeypatch.setenv("RESUMEN_COMPUESTO", "1")
-    monkeypatch.setattr(post_ranking, "leer_el_canal", lambda jornada=None, cliente=None: None)
+    monkeypatch.setattr(post_ranking, "leer_el_canal", lambda jornada=None, cliente=None, hasta=None: None)
     monkeypatch.setattr(post_ranking, "leer_la_palabra", lambda jornada, filas: ("tenaz", "firme en un propósito"))
     monkeypatch.setattr(post_ranking, "leer_juego", lambda: ([], []))
     return post_ranking

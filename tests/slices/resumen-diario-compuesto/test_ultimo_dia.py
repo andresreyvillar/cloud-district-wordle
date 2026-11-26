@@ -22,7 +22,7 @@ def subidas(monkeypatch):
     import post_ranking
 
     monkeypatch.setenv("RESUMEN_COMPUESTO", "1")
-    monkeypatch.setattr(post_ranking, "leer_el_canal", lambda jornada=None, cliente=None: None)
+    monkeypatch.setattr(post_ranking, "leer_el_canal", lambda jornada=None, cliente=None, hasta=None: None)
     monkeypatch.setattr(post_ranking, "leer_la_palabra", lambda jornada, filas: None)
     monkeypatch.setattr(post_ranking, "leer_juego", lambda: ([], []))
     registro: list[str] = []
