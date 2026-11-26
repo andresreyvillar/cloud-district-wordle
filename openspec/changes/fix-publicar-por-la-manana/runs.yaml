@@ -1,0 +1,24 @@
+# Run records del cambio (§11).
+
+- run: '2026-11-26T09:00:00Z'
+  fase: implement
+  actor: fabrica
+  modelo: claude-opus-5-5
+  gates:
+    validate: pass
+    coverage: pass
+    gates-mecanicos: pass
+    tests: pass
+    mutacion: pass
+  rondas_correccion: 1
+  mutaciones:
+    - sin recorte de filas posteriores -> test_el_disparo_tardio_de_las_7_32_publica_la_de_ayer_sin_nada_de_hoy
+    - ventana de mañana hasta las 13:00 -> test_fuera_de_las_ventanas_no_se_publica_nada[12:00]
+    - publicar no pasa la medianoche al canal -> test_por_la_manana_la_charla_es_la_de_ayer_y_acaba_a_medianoche
+    - leer_el_canal ignora hasta para la charla -> test_leer_el_canal_con_hasta_no_pide_nada_posterior
+  notas: >-
+    La guarda de fix-publicar-solo-jornada-terminada cerraba la mañana (solo publicaba de 20:00 a 2:00) y GitHub
+    siguió disparando las ventanas de la noche con horas de retraso: el 25 y el 26 de noviembre entre las 4:56 y las
+    6:05 de Madrid, y no salió ningún resumen. Ahora, antes de las 12:00 se publica la jornada de ayer y lo que
+    protege la de hoy es recortar las filas a la jornada elegida y leer el canal solo hasta la medianoche de Madrid.
+    La ronda de corrección: dos tests de otros slices dobles de leer_el_canal sin el argumento nuevo `hasta`.

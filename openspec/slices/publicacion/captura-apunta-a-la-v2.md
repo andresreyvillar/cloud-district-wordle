@@ -71,11 +71,11 @@ navegador para descubrir después que no había que publicar gasta el runner par
 
 ### solo-se-publica-una-jornada-terminada
 **WHEN** la publicación se dispara, sea a la hora prevista o con retraso
-**THEN** desde las 20:00 de Madrid se publica la jornada de hoy; entre las 0:00 y las 2:00, la de ayer, y solo si
-nadie ha compartido todavía la nueva; a cualquier otra hora, o si en la tabla ya hay resultados de una jornada
-posterior, no se publica nada y la ejecución termina bien — porque una ventana que llegó tarde no puede destapar la
-palabra de una jornada que se está jugando (el 24 de noviembre de 2026, un disparo con ocho horas de retraso publicó
-a las 7:32 la jornada del día con su palabra)
+**THEN** desde las 20:00 de Madrid se publica la jornada de hoy; antes de las 12:00, la de ayer, sin nada de
+jornadas posteriores en el mensaje (ni resultados, ni palabra, ni la charla de después de medianoche); entre las
+12:00 y las 20:00 no se publica nada y la ejecución termina bien — porque una ventana que llegó tarde no puede
+destapar la palabra de una jornada que se está jugando (el 24 de noviembre de 2026 un disparo a las 7:32 la publicó),
+pero tampoco puede dejar al grupo sin resumen (GitHub llega de madrugada casi todas las noches)
 
 ### si-el-canal-no-se-puede-leer-se-publica
 **WHEN** no se puede comprobar si ya se publicó, porque el canal no responde

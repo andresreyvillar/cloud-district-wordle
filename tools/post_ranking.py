@@ -387,7 +387,7 @@ def _json_del_modelo(devuelto: dict) -> str | None:
     return crudo.strip()
 
 
-def leer_el_canal(jornada: int | None = None, cliente=None):
+def leer_el_canal(jornada: int | None = None, cliente=None, hasta=None):
     """Los mensajes del día en el canal, para derivar las señales. **Best-effort: nunca lanza.**
 
     Slice: `voz-de-la-jornada`. Es el **borde** del sistema (§10): aquí se hace la red y se lee el reloj, y lo
@@ -411,11 +411,17 @@ def leer_el_canal(jornada: int | None = None, cliente=None):
         # La charla se acota al día; las aperturas usan la ventana entera. Sin esto, un hilo de hace tres
         # semanas se publicaba como «el hilo del día».
         desde_hoy = ahora.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        # **Publicado por la mañana, el día es el de ayer** (`hasta` = la medianoche de Madrid): la charla de
+        # esta mañana ya es de la jornada que se está jugando.
+        extra = {}
+        if hasta is not None:
+            desde_hoy = (hasta - dt.timedelta(days=1)).timestamp()
+            extra = {"latest": str(hasta.timestamp())}
         cli = cliente or WebClient(token=SLACK_TOKEN, ssl=contexto_tls())
         mensajes, cursor = [], None
         while True:
             respuesta = cli.conversations_history(
-                channel=CHANNEL_ID, limit=200, cursor=cursor, oldest=str(desde)
+                channel=CHANNEL_ID, limit=200, cursor=cursor, oldest=str(desde), **extra
             )
             mensajes += respuesta.get("messages", [])
             cursor = (respuesta.get("response_metadata") or {}).get("next_cursor")
@@ -722,10 +728,14 @@ MADRID = ZoneInfo("Europe/Madrid")
 #: **Solo se publica una jornada terminada.** El 24 de noviembre de 2026 GitHub disparó las tres ventanas de la
 #: noche anterior con ocho horas de retraso; la de las 7:32 encontró en la tabla un resultado de la jornada de ese
 #: día —que se estaba jugando— y la publicó con su palabra. La jornada se elegía por los datos (la última de la
-#: tabla) y no por el reloj. Ahora: desde las 20:00 se publica la de hoy; entre las 0:00 y las 2:00, la de ayer,
-#: y solo si nadie ha compartido aún la nueva (la captura de la web la enseñaría); a cualquier otra hora, nada.
+#: tabla) y no por el reloj. Ahora: desde las 20:00 se publica la de hoy; antes de las 12:00, la de ayer, con todo
+#: lo de jornadas posteriores fuera del mensaje; a cualquier otra hora, nada.
+#:
+#: La mañana estuvo cerrada dos días (hasta las 2:00) y GitHub siguió llegando tarde: el 25 y el 26 disparó las tres
+#: ventanas entre las 4:56 y las 6:05, y no salió ningún resumen. Por eso la mañana publica la de ayer en lugar de
+#: callarse, y lo que protege la palabra de hoy es recortar las filas, no negarse.
 HORA_DE_PUBLICAR = 20
-HORA_LIMITE_TARDIA = 2
+HORA_LIMITE_TARDIA = 12
 
 
 def jornada_a_publicar(filas: list[dict], ahora: dt.datetime) -> tuple[int | None, str | None]:
@@ -746,10 +756,7 @@ def jornada_a_publicar(filas: list[dict], ahora: dt.datetime) -> tuple[int | Non
     del_dia = [fila["wordle_id"] for fila in filas if str(fila["date"])[:10] == dia.isoformat()]
     if not del_dia:
         return None, f"no hay resultados de la jornada del {dia.isoformat()}"
-    jornada = max(del_dia)
-    if max(fila["wordle_id"] for fila in filas) > jornada:
-        return None, f"ya hay resultados de una jornada posterior a la {jornada}: se está jugando"
-    return jornada, None
+    return max(del_dia), None
 
 
 async def publicar(
@@ -768,6 +775,13 @@ async def publicar(
         if permitida is None:
             print(f"No se publica: {motivo}.")
             return 0
+        # **Lo de jornadas posteriores no entra en nada**: ni en el texto, ni en las medallas, ni como techo de
+        # la palabra. Es lo que impide que un disparo tardío enseñe la jornada que se está jugando.
+        filas = [fila for fila in filas if fila["wordle_id"] <= permitida]
+    # Por la mañana, el día del mensaje acaba a la medianoche de Madrid: lo de después es de la jornada en juego.
+    hasta = None
+    if ahora is not None and ahora.astimezone(MADRID).hour < HORA_LIMITE_TARDIA:
+        hasta = ahora.astimezone(MADRID).replace(hour=0, minute=0, second=0, microsecond=0)
     jornada = max(fila["wordle_id"] for fila in filas) if filas else None
 
     # **El último día laborable del mes sale la victoria, no el resumen.** Con el resumen apagado, el
@@ -818,7 +832,7 @@ async def publicar(
             medallas,
             objetivo,
             filas,
-            senales=leer_el_canal(jornada),
+            senales=leer_el_canal(jornada, hasta=hasta),
             palabra=palabra,
             tono=tono,
             niveles=niveles,
